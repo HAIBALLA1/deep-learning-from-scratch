@@ -27,8 +27,8 @@ flowchart LR
     B --> C[Manual MLP]
     C --> D[PyTorch MLP]
     D --> E[Model Evaluation]
-    E --> F[Hyperparameter Optimization]
-    F --> G[Deeper Architectures]
+    E --> F["Hyperparameter Optimization (planned)"]
+    F --> G["Deeper Architectures (planned)"]
 ```
 
 ## Dataset
@@ -71,11 +71,9 @@ transitions between consecutive characters.
 Add-one (Laplace) smoothing is applied before row-wise normalization
 to avoid zero probabilities.
 
-$$
-P(j \mid i) =
-\frac{N_{ij}+1}
-{\sum_{k=1}^{V}N_{ik}+V}
-$$
+```math
+P(j \mid i) = \frac{N_{ij}+1} {\sum_{k=1}^{V}N_{ik}+V}
+```
 
 Where:
 
@@ -105,31 +103,27 @@ The forward pass is implemented explicitly.
 
 #### Linear transformation
 
-$$
+```math
 Z = XW^T
-$$
+```
 
 #### Softmax
 
-$$
-P_{ij} =
-\frac{\exp(Z_{ij})}
-{\sum_{k=1}^{V}\exp(Z_{ik})}
-$$
+```math
+P_{ij} = \frac{\exp(Z_{ij})} {\sum_{k=1}^{V}\exp(Z_{ik})}
+```
 
 #### Negative log-likelihood
 
-$$
-\mathcal{L} =
--\frac{1}{N}
-\sum_{i=1}^{N}\log P_{i,y_i}
-$$
+```math
+\mathcal{L} = -\frac{1}{N} \sum_{i=1}^{N}\log P_{i,y_i}
+```
 
 #### Gradient descent
 
-$$
+```math
 W \leftarrow W - \eta \nabla_W \mathcal{L}
-$$
+```
 
 PyTorch Autograd computes gradients, while parameter updates are
 performed manually using full-batch gradient descent.
@@ -157,13 +151,12 @@ layer with a Tanh activation function.
 
 ```mermaid
 flowchart TD
-    A["Character indices (B, 3)"]
-    --> B["Embedding layer (B, 3, 2)"]
-    --> C["Flatten (B, 6)"]
-    --> D["Linear layer (B, 100)"]
-    --> E["Tanh activation (B, 100)"]
-    --> F["Output layer (B, 27)"]
-    --> G["Cross-Entropy Loss"]
+    A["Character indices (B, 3)"] --> B["Embedding layer (B, 3, 2)"]
+    B --> C["Flatten (B, 6)"]
+    C --> D["Linear layer (B, 100)"]
+    D --> E["Tanh activation (B, 100)"]
+    E --> F["Output layer: logits (B, 27)"]
+    F --> G["Cross-Entropy Loss"]
 
     H["Target indices (B,)"] --> G
 ```
@@ -189,36 +182,34 @@ of the network through backpropagation.
 
 The embedding matrix is defined as:
 
-$$
+```math
 C \in \mathbb{R}^{27 \times 2}
-$$
+```
 
 For a context containing three characters, the corresponding embeddings
 are concatenated into a six-dimensional vector:
 
-$$
-e = [C_{x_1}; C_{x_2}; C_{x_3}]
-\in \mathbb{R}^{6}
-$$
+```math
+e = [C_{x_1}; C_{x_2}; C_{x_3}] \in \mathbb{R}^{6}
+```
 
 The hidden representation is computed as:
 
-$$
+```math
 h = \tanh(eW_1^T + b_1)
-$$
+```
 
 The output logits are obtained through a second linear transformation:
 
-$$
+```math
 z = hW_2^T + b_2
-$$
+```
 
 The probability distribution over the next character is:
 
-$$
-P(y \mid x_1,x_2,x_3) =
-\operatorname{softmax}(z)
-$$
+```math
+P_\theta(y=j \mid x_1,x_2,x_3) = \operatorname{softmax}(z)_j
+```
 
 The model is trained by minimizing the cross-entropy loss.
 
@@ -317,10 +308,9 @@ using `random_split`.
 
 ```mermaid
 flowchart TD
-    A["names.txt: 32,033 names"]
-    --> B["Character tokenization"]
-    --> C["Context-target pairs"]
-    --> D["TensorDataset"]
+    A["names.txt: 32,033 names"] --> B["Character tokenization"]
+    B --> C["Context-target pairs"]
+    C --> D["TensorDataset"]
 
     D --> E["Training set: 80%"]
     D --> F["Validation set: 10%"]
@@ -347,7 +337,7 @@ flowchart TD
     E --> F[Compute cross-entropy]
     F --> G[Backpropagation]
     G --> H[Optimizer step]
-    H --> I{More training batches?}
+    H --> I{"More training batches?"}
 
     I -->|Yes| C
     I -->|No| J[Compute mean training loss]
@@ -357,7 +347,7 @@ flowchart TD
     L --> M[Validation forward passes]
     M --> N[Compute mean validation loss]
     N --> O[Record epoch metrics]
-    O --> P{More epochs?}
+    O --> P{"More epochs?"}
 
     P -->|Yes| A
     P -->|No| Q[Training completed]
@@ -376,14 +366,9 @@ losses directly can introduce incorrect weighting.
 
 The epoch loss is therefore computed as:
 
-$$
-\mathcal{L}_{\text{epoch}} =
-\frac{
-\sum_{b=1}^{K} n_b \mathcal{L}_b
-}{
-\sum_{b=1}^{K} n_b
-}
-$$
+```math
+\mathcal{L}_{\text{epoch}} = \frac{ \sum_{b=1}^{K} n_b \mathcal{L}_b }{ \sum_{b=1}^{K} n_b }
+```
 
 Where:
 
@@ -391,17 +376,27 @@ Where:
 - $n_b$ is the number of examples in batch $b$.
 - $\mathcal{L}_b$ is the mean cross-entropy of batch $b$.
 
-The corresponding implementation is:
+For the unweighted cross-entropy loss used here, the corresponding
+aggregation is:
 
 ```python
-total_loss += loss.item() * x.shape[0]
+# Initialize before iterating through the DataLoader
+total_loss = 0.0
+total_samples = 0
 
-mean_loss = total_loss / len(dataset)
+# Within each mini-batch, after computing loss
+total_loss += loss.item() * y.size(0)
+total_samples += y.size(0)
+
+# After processing every mini-batch
+mean_loss = total_loss / total_samples
 ```
 
 The training loss is accumulated while the model parameters change,
 whereas the validation loss is measured using the parameters at the
-end of each epoch.
+end of each epoch. Consequently, their difference is a useful diagnostic
+but not a strict generalization gap for one fixed model. A strict comparison
+would also evaluate the final model on the training set in evaluation mode.
 
 ### Final Evaluation
 
@@ -472,16 +467,15 @@ Perplexity can also be derived from the mean cross-entropy.
 The uniform baseline corresponds to a model assigning the same
 probability to every character:
 
-$$
+```math
 P(y) = \frac{1}{27}
-$$
+```
 
 Its theoretical cross-entropy is:
 
-$$
-\mathcal{L}_{\text{uniform}} = \log(27)
-\approx 3.2958
-$$
+```math
+\mathcal{L}_{\text{uniform}} = \log(27) \approx 3.2958
+```
 
 The neural Bigram value corresponds to the last logged loss in the
 saved notebook at epoch 4,900, with a learning rate of 0.999 and
@@ -523,28 +517,26 @@ reached convergence.
 | --- | ---: |
 | Final Training Loss | 2.2582 |
 | Final Validation Loss | 2.2694 |
-| Generalization Gap | 0.0112 |
+| Observed loss gap | 0.0112 |
 
-The generalization gap is computed as:
+The observed loss gap is computed as:
 
-$$
-\Delta_{\text{gen}} =
-\mathcal{L}_{\text{validation}}
--
-\mathcal{L}_{\text{training}}
-$$
+```math
+\Delta_{\text{gen}} = \mathcal{L}_{\text{validation}} - \mathcal{L}_{\text{training}}
+```
 
-$$
-\Delta_{\text{gen}} =
-2.2694 - 2.2582 = 0.0112
-$$
+```math
+\Delta_{\text{gen}} = 2.2694 - 2.2582 = 0.0112
+```
 
 The training and validation curves remain close throughout the
 training process.
 
-The validation loss does not increase while the training loss
-decreases, showing no significant evidence of overfitting on
-the current dataset split.
+The validation loss does not show a sustained increase while
+the training loss decreases. This provides no clear evidence of
+overfitting on the current split, but does not eliminate the risk.
+The reported gap is approximate because the training loss is
+accumulated during parameter updates.
 
 However, the absence of observed overfitting does not guarantee
 generalization to unseen names.
@@ -563,7 +555,7 @@ The trained MLP was evaluated on the test set after completing
 | Training Cross-Entropy | 2.2582 |
 | Validation Cross-Entropy | 2.2694 |
 | Test Cross-Entropy | 2.2647 |
-| Generalization Gap | 0.0112 |
+| Observed loss gap | 0.0112 |
 | Test Top-1 Accuracy | 29.88% |
 | Test Perplexity (derived) | 9.63 |
 
@@ -579,13 +571,37 @@ suggesting consistent performance across the current dataset subsets.
 | Perplexity | 27.00 | **9.63** |
 
 The MLP achieves approximately eight times the expected accuracy
-of a uniform random predictor.
+of a predictor that samples characters uniformly at random.
+The uniform accuracy baseline assumes random sampling (or random
+tie-breaking), not a fixed argmax on equal logits.
 
 The reduction in cross-entropy and perplexity indicates that the
 model has learned statistical relationships between characters.
 
 A stronger evaluation should also include a most-frequent-character
 baseline and a Bigram model evaluated on the same held-out dataset.
+
+### Learned Character Embeddings
+
+![Learned Character Embeddings](assets/character_embeddings.png)
+
+*Figure 2 — Two-dimensional character embeddings learned by the MLP.*
+
+The first layer assigns a trainable two-dimensional vector to each
+of the 27 tokens. These vectors are optimized jointly with the rest
+of the network through backpropagation.
+
+The visualization provides a qualitative view of the learned
+representations. In this run, vowels appear to occupy a similar region,
+while many consonants are distributed in other parts of the space.
+This is consistent with the model learning differences in contextual
+behavior without being explicitly told which characters are vowels
+or consonants.
+
+Spatial proximity alone is not proof of linguistic similarity.
+The coordinates and distances may vary with random initialization,
+model capacity and training settings. Repeated experiments are needed
+to assess the stability of the observed structure.
 
 ---
 
@@ -596,12 +612,9 @@ baseline and a Bigram model evaluated on the same held-out dataset.
 Cross-entropy measures the negative log-probability assigned to
 the target character.
 
-$$
-\mathcal{L} =
--\frac{1}{N}
-\sum_{i=1}^{N}
-\log P_{\theta}(y_i \mid x_i)
-$$
+```math
+\mathcal{L} = -\frac{1}{N} \sum_{i=1}^{N} \log P_{\theta}(y_i \mid x_i)
+```
 
 A lower cross-entropy indicates that the model assigns higher
 probabilities to the observed target characters.
@@ -615,19 +628,15 @@ is not the most probable prediction.
 Accuracy measures the proportion of examples for which the most
 probable predicted character matches the target.
 
-$$
-\text{Accuracy} =
-\frac{1}{N}
-\sum_{i=1}^{N}
-\mathbf{1}(\hat{y}_i = y_i)
-$$
+```math
+\text{Accuracy} = \frac{1}{N} \sum_{i=1}^{N} \mathbf{1}(\hat{y}_i = y_i)
+```
 
 Where:
 
-$$
-\hat{y}_i =
-\arg\max_j P_{\theta}(j \mid x_i)
-$$
+```math
+\hat{y}_i = \arg\max_j P_{\theta}(j \mid x_i)
+```
 
 The current MLP achieves a test accuracy of 29.88%.
 
@@ -638,16 +647,15 @@ prediction.
 
 It is computed as the exponential of the mean cross-entropy:
 
-$$
+```math
 \text{Perplexity} = \exp(\mathcal{L})
-$$
+```
 
 For the current model:
 
-$$
-\text{Perplexity} = \exp(2.2647)
-\approx 9.63
-$$
+```math
+\text{Perplexity} = \exp(2.2647) \approx 9.63
+```
 
 This corresponds to an effective uncertainty equivalent to a
 uniform choice among approximately 9.63 characters, compared
@@ -674,9 +682,9 @@ character.
 
 The corresponding cross-entropy is:
 
-$$
+```math
 \mathcal{L} = -\log(0.30) \approx 1.204
-$$
+```
 
 Accuracy only considers whether the most probable character matches
 the target, while cross-entropy also considers the probability
@@ -718,11 +726,10 @@ the three most recent characters.
 
 ```mermaid
 flowchart TD
-    A["Initialize context: ..."]
-    --> B[Model forward pass]
-    --> C[Softmax probabilities]
-    --> D[Multinomial sampling]
-    --> E{End token generated?}
+    A["Initialize context: ..."] --> B[Model forward pass]
+    B --> C[Softmax probabilities]
+    C --> D[Multinomial sampling]
+    D --> E{"End token generated?"}
 
     E -->|Yes| F[Return generated name]
     E -->|No| G[Append sampled character]
@@ -831,6 +838,35 @@ maintaining computational efficiency.
 
 ---
 
+## 9. Project Roadmap
+
+### Completed
+
+- [x] Statistical Bigram with Laplace smoothing
+- [x] Neural Bigram with manual gradient descent
+- [x] Learnable character embeddings and context windows
+- [x] Manual MLP and modular PyTorch implementation
+- [x] Mini-batch SGD with training, validation and test subsets
+- [x] Sample-weighted loss aggregation and learning curves
+- [x] Test cross-entropy and Top-1 accuracy evaluation
+- [x] Perplexity derived from test cross-entropy
+- [x] Visualization and qualitative analysis of character embeddings
+
+### Next Steps
+
+- [ ] Split by name before constructing context-target pairs
+- [ ] Implement and evaluate autoregressive generation with the MLP
+- [ ] Compare models on identical held-out subsets
+- [ ] Add a most-frequent-character baseline and Top-k accuracy
+- [ ] Compare embedding dimensions, context lengths and hidden-layer widths
+- [ ] Investigate batch size, learning rate and optimizer selection
+- [ ] Study embedding stability across random seeds
+- [ ] Investigate initialization, activation saturation and gradient distributions
+- [ ] Explore learning-rate scheduling, normalization and regularization
+- [ ] Extend the project toward deeper language models
+
+---
+
 ## 10. Repository Structure
 
 ```text
@@ -842,6 +878,7 @@ Character-Level-Language-Models/
 ├── README.md
 │
 └── assets/
+    ├── character_embeddings.png
     └── mlp_learning_curves.png
 ```
 
