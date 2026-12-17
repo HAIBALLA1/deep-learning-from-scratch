@@ -831,57 +831,6 @@ maintaining computational efficiency.
 
 ---
 
-## 9. Project Roadmap
-
-### Completed
-
-- [x] Character-level tokenization
-- [x] Statistical Bigram language model
-- [x] Frequency matrix construction
-- [x] Laplace smoothing
-- [x] Statistical autoregressive name generation
-- [x] Neural Bigram implementation
-- [x] Manual softmax implementation
-- [x] Negative log-likelihood computation
-- [x] Manual gradient descent
-- [x] Learnable character embeddings
-- [x] Context window construction
-- [x] Manual MLP implementation
-- [x] Modular MLP using PyTorch
-- [x] Mini-batch SGD
-- [x] Training, validation and test splitting
-- [x] Sample-weighted loss aggregation
-- [x] Training and validation monitoring
-- [x] Learning curve visualization
-- [x] Generalization gap analysis
-- [x] Test cross-entropy evaluation
-- [x] Top-1 accuracy evaluation
-- [x] Perplexity analysis
-
-### Next Steps
-
-- [ ] Split the dataset at the name level
-- [ ] Implement MLP autoregressive name generation
-- [ ] Visualize learned character embeddings
-- [ ] Implement Top-k accuracy
-- [ ] Compare models on identical evaluation datasets
-- [ ] Optimize embedding dimensions
-- [ ] Optimize context window size
-- [ ] Optimize hidden layer size
-- [ ] Investigate batch size and learning rate
-- [ ] Compare SGD, Adam and AdamW
-- [ ] Implement learning rate scheduling
-- [ ] Investigate weight initialization
-- [ ] Analyze activation distributions
-- [ ] Analyze gradient distributions
-- [ ] Investigate activation saturation
-- [ ] Implement Batch Normalization
-- [ ] Explore regularization techniques
-- [ ] Implement deeper neural networks
-- [ ] Explore more expressive language model architectures
-
----
-
 ## 10. Repository Structure
 
 ```text
